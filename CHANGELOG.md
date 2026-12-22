@@ -1,3 +1,10 @@
+## [9.0.3](https://github.com/expo/expo-github-action/compare/9.0.2...9.0.3) (2026-12-22)
+
+### Bug fixes
+
+* **command:** require write access for comment commands ([#369](https://github.com/expo/expo-github-action/issues/369)) ([bfaa992](https://github.com/expo/expo-github-action/commit/bfaa9927035b2e79861cc1397d78c11a277797f1))
+* verify the authenticated author before reusing a comment ([#370](https://github.com/expo/expo-github-action/issues/370)) ([616b521](https://github.com/expo/expo-github-action/commit/616b521c9b34e11ad1dc7b21bff51cbd4cf9e453))
+
 ## [9.0.2](https://github.com/expo/expo-github-action/compare/9.0.1...9.0.2) (2026-11-06)
 
 ### Bug fixes
