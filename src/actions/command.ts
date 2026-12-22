@@ -59,9 +59,9 @@ export async function commandAction(input = commandInput()) {
   }
 
   if (!(await canRunCommand(input.githubToken))) {
-    await createReaction({ ...context, token: input.githubToken, content: '-1' }).catch(() =>
-      info('Could not react to the unauthorized command.')
-    );
+    await createReaction({ ...context, token: input.githubToken, content: '-1' }).catch(() => {
+      info('Ignoring command, provided by user without `write`, `maintain`, or `admin` access.');
+    });
     return;
   }
 
