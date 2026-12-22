@@ -32244,7 +32244,9 @@ async function commandAction(input = commandInput()) {
         return;
     }
     if (!(await canRunCommand(input.githubToken))) {
-        await (0, github_2.createReaction)({ ...context, token: input.githubToken, content: '-1' }).catch(() => (0, core_1.info)('Could not react to the unauthorized command.'));
+        await (0, github_2.createReaction)({ ...context, token: input.githubToken, content: '-1' }).catch(() => {
+            (0, core_1.info)('Ignoring command, provided by user without `write`, `maintain`, or `admin` access.');
+        });
         return;
     }
     const cmdName = command.args[0];
