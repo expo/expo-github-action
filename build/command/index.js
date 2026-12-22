@@ -32204,8 +32204,9 @@ exports.MESSAGE_ID = void 0;
 exports.commandInput = commandInput;
 exports.commandAction = commandAction;
 const core_1 = __nccwpck_require__(7484);
+const github_1 = __nccwpck_require__(3228);
 const expo_1 = __nccwpck_require__(4503);
-const github_1 = __nccwpck_require__(9248);
+const github_2 = __nccwpck_require__(9248);
 const utils_1 = __nccwpck_require__(1798);
 const worker_1 = __nccwpck_require__(5101);
 exports.MESSAGE_ID = `app:@{projectOwner}/{projectSlug} {cli} {cmdName}`;
@@ -32216,8 +32217,24 @@ function commandInput() {
     };
 }
 (0, worker_1.executeAction)(commandAction);
+async function canRunCommand(token) {
+    const { action, comment, sender } = github_1.context.payload;
+    const author = comment?.user;
+    // An edit can be made by someone other than the original author.
+    if ((action !== 'created' && action !== 'edited') ||
+        !author?.login ||
+        !author.id ||
+        sender?.id !== author.id) {
+        return false;
+    }
+    const { data } = await (0, github_2.githubApi)({ token }).rest.repos.getCollaboratorPermissionLevel({
+        ...github_1.context.repo,
+        username: author.login,
+    });
+    return data.user?.id === author.id && ['write', 'admin'].includes(data.permission);
+}
 async function commandAction(input = commandInput()) {
-    const [comment, context] = (0, github_1.issueComment)();
+    const [comment, context] = (0, github_2.issueComment)();
     if (!comment) {
         return;
     }
@@ -32226,10 +32243,16 @@ async function commandAction(input = commandInput()) {
         (0, core_1.info)("Comment didn't contain a valid expo/eas command");
         return;
     }
+    if (!(await canRunCommand(input.githubToken))) {
+        await (0, github_2.createReaction)({ ...context, token: input.githubToken, content: '-1' }).catch(() => {
+            (0, core_1.info)('Ignoring command, provided by user without `write`, `maintain`, or `admin` access.');
+        });
+        return;
+    }
     const cmdName = command.args[0];
     if (command.cli !== 'eas' || cmdName !== 'build') {
         (0, core_1.setFailed)(`We don't support \`${command.cli} ${cmdName}\` yet`);
-        await (0, github_1.createIssueComment)({
+        await (0, github_2.createIssueComment)({
             ...context,
             token: input.githubToken,
             id: `${context.comment_id ?? context.number}`,
@@ -32241,7 +32264,7 @@ async function commandAction(input = commandInput()) {
         return;
     }
     if (input.reaction) {
-        await (0, github_1.createReaction)({
+        await (0, github_2.createReaction)({
             ...context,
             token: input.githubToken,
             content: input.reaction,
@@ -32260,7 +32283,7 @@ async function commandAction(input = commandInput()) {
     };
     const messageId = (0, utils_1.template)(exports.MESSAGE_ID, variables);
     const result = await (0, expo_1.easBuild)(command);
-    await (0, github_1.createIssueComment)({
+    await (0, github_2.createIssueComment)({
         ...context,
         token: input.githubToken,
         id: messageId,

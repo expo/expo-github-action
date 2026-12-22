@@ -1,4 +1,5 @@
 import { getInput, info, setFailed } from '@actions/core';
+import { context as githubContext } from '@actions/github';
 
 import {
   BuildInfo,
@@ -10,7 +11,7 @@ import {
   projectInfo,
   projectOwner,
 } from '../expo';
-import { Reaction, createIssueComment, createReaction, issueComment } from '../github';
+import { Reaction, createIssueComment, createReaction, githubApi, issueComment } from '../github';
 import { template } from '../utils';
 import { executeAction } from '../worker';
 
@@ -25,6 +26,26 @@ export function commandInput() {
 
 executeAction(commandAction);
 
+async function canRunCommand(token: string) {
+  const { action, comment, sender } = githubContext.payload;
+  const author = comment?.user;
+  // An edit can be made by someone other than the original author.
+  if (
+    (action !== 'created' && action !== 'edited') ||
+    !author?.login ||
+    !author.id ||
+    sender?.id !== author.id
+  ) {
+    return false;
+  }
+
+  const { data } = await githubApi({ token }).rest.repos.getCollaboratorPermissionLevel({
+    ...githubContext.repo,
+    username: author.login,
+  });
+  return data.user?.id === author.id && ['write', 'admin'].includes(data.permission);
+}
+
 export async function commandAction(input = commandInput()) {
   const [comment, context] = issueComment();
   if (!comment) {
@@ -34,6 +55,13 @@ export async function commandAction(input = commandInput()) {
   const command = parseCommand(comment);
   if (!command) {
     info("Comment didn't contain a valid expo/eas command");
+    return;
+  }
+
+  if (!(await canRunCommand(input.githubToken))) {
+    await createReaction({ ...context, token: input.githubToken, content: '-1' }).catch(() => {
+      info('Ignoring command, provided by user without `write`, `maintain`, or `admin` access.');
+    });
     return;
   }
 
