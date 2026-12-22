@@ -24,7 +24,7 @@ export type Reaction = {
 };
 
 /**
- * Determine if a comment exists on an issue or pull with the provided identifier.
+ * Find a comment by the authenticated account with the provided identifier.
  * This will iterate all comments received from GitHub, and try to exit early if it exists.
  */
 export async function fetchIssueComment(options: AuthContext & IssueContext & Pick<Comment, 'id'>) {
@@ -35,9 +35,22 @@ export async function fetchIssueComment(options: AuthContext & IssueContext & Pi
     issue_number: options.number,
   });
 
+  const header = `<!-- ${options.id} -->\n`;
+  let viewerId: number | null = null;
   for await (const { data: batch } of iterator) {
     for (const item of batch) {
-      if ((item.body || '').includes(options.id)) {
+      if (!item.body?.startsWith(header)) {
+        continue;
+      }
+      // Resolve the token's account once, only when we find a matching marker.
+      if (viewerId === null) {
+        const { viewer } = await github.graphql<{ viewer: { databaseId: number | null } }>(
+          'query { viewer { databaseId } }'
+        );
+        assert(viewer.databaseId, 'Could not verify the authenticated GitHub account');
+        viewerId = viewer.databaseId;
+      }
+      if (item.user?.id === viewerId) {
         return item;
       }
     }
